@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>实时翻译手机版</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f1ea;
+    --bg2:#ece7db;
+    --card:#fffdf8;
+    --ink:#1c2420;
+    --ink2:#5a655f;
+    --line:#ddd5c3;
+    --teal:#0e5f56;
+    --teal-deep:#0a3f3a;
+    --teal-soft:#e2efec;
+    --amber:#e8a317;
+    --amber-soft:#fdf0d3;
+    --red:#c0392b;
+    --red-soft:#fbeae8;
+    --stage:#101613;
+    --stage-ink:#f5f2e9;
+    --stage-sub:#a9b8b1;
+    --stage-interim:#7d8f88;
+    --good:#1e7d4f;
+    --shadow:0 2px 10px rgba(28,36,32,.08);
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#141816;
+      --bg2:#1a1f1c;
+      --card:#1f2522;
+      --ink:#ece9e0;
+      --ink2:#9aa79f;
+      --line:#333b36;
+      --teal:#2ea393;
+      --teal-deep:#123c36;
+      --teal-soft:#17332e;
+      --amber:#e8a317;
+      --amber-soft:#3a2f14;
+      --red:#e06a5b;
+      --red-soft:#3d201c;
+      --stage:#0a0d0b;
+      --stage-ink:#f5f2e9;
+      --stage-sub:#93a69c;
+      --stage-interim:#66766e;
+      --good:#4cc38a;
+      --shadow:0 2px 10px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Noto Sans SC","Noto Sans JP",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    -webkit-tap-highlight-color:transparent;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  button,select,input,textarea{font:inherit}
+  button,[role="button"]{min-height:44px}
+
+  .wrap{max-width:760px;margin:0 auto;padding:14px 14px 40px}
+
+  /* ---------- 顶栏状态 ---------- */
+  .topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--ink2)}
+  .pill .dot{width:8px;height:8px;border-radius:50%;background:#b9beb9;flex:none}
+  .pill.on .dot{background:var(--red);animation:pulse 1.1s infinite}
+  .pill.ok .dot{background:var(--good)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .pill.warn{color:var(--red);border-color:var(--red)}
+  .spacer{flex:1}
+
+  /* ---------- 方向切换 ---------- */
+  .dirbar{display:flex;align-items:stretch;gap:8px;margin-bottom:12px}
+  .dirseg{flex:1;display:flex;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+  .dirseg button{flex:1;border:0;background:transparent;color:var(--ink2);font-size:16px;font-weight:700;padding:12px 4px;cursor:pointer;min-height:52px}
+  .dirseg button.active{background:var(--teal);color:#fff}
+  .dirseg button small{display:block;font-size:11px;font-weight:400;opacity:.75;margin-top:1px}
+  .swapbtn{width:52px;flex:none;border:1px solid var(--line);background:var(--card);border-radius:var(--radius);font-size:20px;cursor:pointer;color:var(--teal);box-shadow:var(--shadow)}
+  .swapbtn:active{transform:scale(.95)}
+
+  /* ---------- 字幕舞台 ---------- */
+  .stage{background:var(--stage);border-radius:18px;padding:22px 20px 18px;min-height:196px;
+    display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+  .stage::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--amber)}
+  .stage .live-tag{position:absolute;top:12px;right:14px;font-size:11px;letter-spacing:.12em;color:var(--stage-sub);display:none;align-items:center;gap:6px}
+  .stage.listening .live-tag{display:inline-flex}
+  .stage .live-tag i{width:7px;height:7px;border-radius:50%;background:#e5484d;display:inline-block;animation:pulse 1.1s infinite}
+  .stage-empty{color:var(--stage-interim);font-size:16px;line-height:1.7;text-align:center;padding:10px 0}
+  .stage-empty b{color:var(--stage-sub)}
+  #stageTrans{font-size:30px;line-height:1.45;font-weight:900;color:var(--stage-ink);word-break:break-word}
+  #stageTrans:empty{display:none}
+  #stageOrig{margin-top:10px;font-size:16px;line-height:1.6;color:var(--stage-sub);word-break:break-word}
+  #stageOrig:empty{display:none}
+  #stageInterim{margin-top:8px;font-size:15px;color:var(--stage-interim);font-style:italic;word-break:break-word}
+  #stageInterim:empty{display:none}
+  @media (min-width:560px){ #stageTrans{font-size:36px} }
+
+  /* ---------- 麦克风主控 ---------- */
+  .microw{display:flex;align-items:center;gap:14px;margin:16px 0 6px}
+  #micBtn{flex:none;width:84px;height:84px;border-radius:50%;border:0;cursor:pointer;
+    background:var(--teal);color:#fff;font-size:34px;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 6px 18px rgba(14,95,86,.35);transition:transform .12s, background .2s}
+  #micBtn:active{transform:scale(.94)}
+  #micBtn.listening{background:var(--red);box-shadow:0 6px 18px rgba(192,57,43,.4)}
+  .micinfo{flex:1;min-width:0}
+  .micinfo .big{font-size:17px;font-weight:700}
+  .micinfo .small{font-size:13px;color:var(--ink2);margin-top:3px;line-height:1.5}
+  .toggles{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .tgl{display:inline-flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);
+    border-radius:999px;padding:8px 13px;font-size:13.5px;cursor:pointer;min-height:40px;user-select:none}
+  .tgl input{width:18px;height:18px;accent-color:var(--teal);margin:0}
+  .tgl:has(input:checked){border-color:var(--teal);color:var(--teal);font-weight:700}
+
+  /* ---------- 打字输入 ---------- */
+  .typebox{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px;box-shadow:var(--shadow);margin-top:14px}
+  .typebox label{font-size:13px;font-weight:700;color:var(--ink2);display:block;margin-bottom:8px}
+  .typerow{display:flex;gap:8px}
+  .typerow input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px;background:var(--bg);color:var(--ink);min-height:48px}
+  .typerow input:focus{outline:none;border-color:var(--teal)}
+  .typerow button{flex:none;border:0;border-radius:10px;background:var(--teal);color:#fff;font-weight:700;padding:0 18px;cursor:pointer;font-size:15px}
+  .typerow button:disabled{opacity:.5}
+
+  /* ---------- 历史 ---------- */
+  .sec-head{display:flex;align-items:baseline;gap:10px;margin:26px 0 10px}
+  .sec-head h2{font-size:18px;margin:0;font-weight:900}
+  .sec-head .hint{font-size:12.5px;color:var(--ink2)}
+  .sec-head button{margin-left:auto;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--ink2);min-height:36px}
+  #history{display:flex;flex-direction:column;gap:8px}
+  .hitem{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow)}
+  .hitem .t{font-size:17px;font-weight:700;line-height:1.5;word-break:break-word}
+  .hitem .o{font-size:14px;color:var(--ink2);line-height:1.55;margin-top:3px;word-break:break-word}
+  .hitem .meta{display:flex;gap:8px;margin-top:8px;align-items:center}
+  .hitem .meta time{font-size:12px;color:var(--ink2)}
+  .hitem .meta button{border:1px solid var(--line);background:transparent;border-radius:7px;padding:5px 11px;font-size:12.5px;cursor:pointer;color:var(--teal);min-height:34px}
+  .empty-note{color:var(--ink2);font-size:14px;text-align:center;padding:14px 0;border:1.5px dashed var(--line);border-radius:12px}
+
+  /* ---------- 对比区 ---------- */
+  .compare{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+  .compare p.lead{margin:0 0 12px;font-size:14px;line-height:1.7;color:var(--ink2)}
+  .compare p.lead b{color:var(--ink)}
+  .cmp-grid{display:grid;grid-template-columns:1fr;gap:10px}
+  @media(min-width:560px){.cmp-grid{grid-template-columns:1fr 1fr}}
+  .cmp-field label{font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .cmp-field label button{border:1px solid var(--line);background:var(--bg);border-radius:7px;font-size:12px;padding:4px 10px;cursor:pointer;color:var(--teal);min-height:32px}
+  .cmp-field textarea{width:100%;min-height:92px;border:1.5px solid var(--line);border-radius:10px;padding:10px;font-size:15px;line-height:1.6;background:var(--bg);color:var(--ink);resize:vertical}
+  .cmp-field textarea:focus{outline:none;border-color:var(--teal)}
+  .cmp-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .btn{border:0;border-radius:10px;padding:11px 18px;font-size:15px;font-weight:700;cursor:pointer;min-height:48px}
+  .btn-primary{background:var(--teal);color:#fff}
+  .btn-ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+  #cmpResult{margin-top:14px;display:none}
+  #cmpResult.show{display:block}
+  .score-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .score{background:var(--teal-soft);border-radius:10px;padding:10px 14px;font-size:13px}
+  .score b{font-size:20px;display:block;color:var(--teal)}
+  .diffview{font-size:15px;line-height:1.9;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;word-break:break-all}
+  .diffview .lbl{font-size:12px;font-weight:700;color:var(--ink2);display:block;margin-bottom:2px}
+  .diffview mark{background:var(--amber-soft);color:inherit;border-bottom:2px solid var(--amber);padding:0 1px}
+  .diffview .same{color:var(--ink2)}
+
+  /* ---------- 验证指南 ---------- */
+  .guide{display:flex;flex-direction:column;gap:10px}
+  .gcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
+  .gcard h3{margin:0 0 6px;font-size:15.5px;font-weight:900;display:flex;gap:8px;align-items:center}
+  .gcard h3 .n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--amber);color:#231a00;font-size:13px;display:inline-flex;align-items:center;justify-content:center;font-weight:900}
+  .gcard p{margin:0;font-size:14px;line-height:1.7;color:var(--ink2)}
+  .gcard p b{color:var(--ink)}
+  .testline{display:flex;gap:8px;align-items:flex-start;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px}
+  .testline .jp{flex:1;font-size:15px;line-height:1.6}
+  .testline .jp small{display:block;color:var(--ink2);font-size:12.5px;margin-top:2px}
+  .testline button{flex:none;border:0;background:var(--teal);color:#fff;border-radius:8px;padding:8px 13px;font-size:13px;font-weight:700;cursor:pointer;min-height:40px}
+  .testline button.use{background:var(--bg);color:var(--teal);border:1px solid var(--teal)}
+
+  .foot{margin-top:28px;font-size:12.5px;color:var(--ink2);line-height:1.7;text-align:center}
+  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:var(--bg);font-size:14px;padding:11px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:88vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .sr-note{background:var(--red-soft);border:1px solid var(--red);color:var(--red);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.6;margin-bottom:12px;display:none}
+  .sr-note.show{display:block}
+
+  /* ---------- 环境自检 ---------- */
+  .diag{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px;margin-top:12px}
+  .diag-title{font-size:13px;font-weight:700;color:var(--ink2);margin-bottom:8px}
+  .diag-row{display:flex;gap:10px;align-items:baseline;font-size:14px;line-height:1.5;padding:5px 0;border-top:1px dashed var(--line)}
+  .diag-row:first-of-type{border-top:0}
+  .diag-row span{flex:none;width:104px;color:var(--ink2);font-size:13px}
+  .diag-row b{flex:1;min-width:0;font-weight:700;word-break:break-word}
+  .diag-row b.bad{color:var(--red)}
+  .diag-row b.good{color:var(--good)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <span class="pill" id="srPill"><span class="dot"></span><span id="srPillText">识别待机</span></span>
+    <span class="pill" id="netPill"><span class="dot"></span><span>翻译引擎就绪</span></span>
+    <span class="spacer"></span>
+    <span class="pill">全套版 · 听＋译＋读</span>
+  </div>
+
+  <div class="sr-note" id="srNote"></div>
+
+  <!-- 方向 -->
+  <div class="dirbar">
+    <div class="dirseg" role="tablist" aria-label="翻译方向">
+      <button id="dirJaZh" class="active">日 → 中<small>对方说日语，我看中文</small></button>
+      <button id="dirZhJa">中 → 日<small>我说中文，翻给对方听</small></button>
+    </div>
+    <button class="swapbtn" id="swapBtn" aria-label="交换方向">⇄</button>
+  </div>
+
+  <!-- 字幕舞台 -->
+  <section class="stage" id="stage" aria-live="polite">
+    <span class="live-tag"><i></i>LISTENING</span>
+    <div class="stage-empty" id="stageEmpty">点下方麦克风开始听<br><b>译文会以大字显示在这里</b>，原文在下方小字</div>
+    <div id="stageTrans"></div>
+    <div id="stageOrig"></div>
+    <div id="stageInterim"></div>
+  </section>
+
+  <!-- 麦克风 -->
+  <div class="microw">
+    <button id="micBtn" aria-label="开始或停止聆听">🎙</button>
+    <div class="micinfo">
+      <div class="big" id="micState">点麦克风开始</div>
+      <div class="small" id="micHint">连续聆听，说完一句自动翻译一句。识别走浏览器语音识别（同电脑版的“听”这一环，这次在手机上全套跑）。</div>
+      <div class="toggles">
+        <label class="tgl"><input type="checkbox" id="autoSpeak" checked> 翻译后自动朗读</label>
+        <label class="tgl"><input type="checkbox" id="keepOn" checked> 断句后自动继续听</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 环境自检：权限状态 / 是否被内嵌 / 最近错误名，一次看清卡在哪一层 -->
+  <div class="diag" id="diagBox">
+    <div class="diag-title">环境自检（麦克风用不了时，看这三行就能定位）</div>
+    <div class="diag-row"><span>麦克风权限</span><b id="diagPerm">查询中…</b></div>
+    <div class="diag-row"><span>页面打开方式</span><b id="diagFrame">查询中…</b></div>
+    <div class="diag-row"><span>最近识别错误</span><b id="diagErr">暂无</b></div>
+  </div>
+
+  <!-- 打字 -->
+  <div class="typebox">
+    <label for="typeInput">打字翻译（环境太吵、识别不准时用）</label>
+    <div class="typerow">
+      <input id="typeInput" type="text" placeholder="输入要翻译的话，回车也可" autocomplete="off">
+      <button id="typeBtn">翻译</button>
+    </div>
+  </div>
+
+  <!-- 历史 -->
+  <div class="sec-head">
+    <h2>对话记录</h2><span class="hint">本次打开期间有效</span>
+    <button id="clearHist">清空</button>
+  </div>
+  <div id="history"><div class="empty-note">还没有记录 — 翻译过的句子会出现在这里</div></div>
+
+  <!-- 对比区：给手机自带字幕留的口子 -->
+  <div class="sec-head">
+    <h2>和手机自带字幕对比</h2><span class="hint">留的口子 · 随时可比</span>
+  </div>
+  <div class="compare">
+    <p class="lead">手机播放视频能出自带字幕时，把<b>同一段话</b>两边听到的内容分别填进来，一键算出<b>差多少</b>。左边可以一键带入本工具最近一次的识别结果；右边的手机字幕需要你照着屏幕抄（或截图后手动输入关键句）。</p>
+    <div class="cmp-grid">
+      <div class="cmp-field">
+        <label>本工具识别到的原文 <button id="fillOurs" type="button">带入最近一句</button></label>
+        <textarea id="cmpOurs" placeholder="例如：本日の説明会にご参加いただき、ありがとうございます。"></textarea>
+      </div>
+      <div class="cmp-field">
+        <label>手机自带字幕显示的原文 <button id="clearNative" type="button">清空</button></label>
+        <textarea id="cmpNative" placeholder="照着手机字幕抄同一句到这里"></textarea>
+      </div>
+    </div>
+    <div class="cmp-actions">
+      <button class="btn btn-primary" id="cmpBtn">对比差异</button>
+      <button class="btn btn-ghost" id="cmpSwap">左右互换再比</button>
+    </div>
+    <div id="cmpResult">
+      <div class="score-row">
+        <div class="score">相同程度<b id="scoreSim">—</b></div>
+        <div class="score">不同字数<b id="scoreDiff">—</b></div>
+        <div class="score">判定<b id="scoreVerdict" style="font-size:16px">—</b></div>
+      </div>
+      <div class="diffview">
+        <span class="lbl">本工具（黄色下划线 = 与手机字幕不同的字）</span>
+        <div id="diffOurs"></div>
+        <span class="lbl" style="margin-top:10px">手机字幕</span>
+        <div id="diffNative"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 说话如何验证 -->
+  <div class="sec-head">
+    <h2>“说话”怎么验证准不准</h2>
+  </div>
+  <div class="guide">
+    <div class="gcard">
+      <h3><span class="n">1</span>视频验证（验证“听”视频声音）</h3>
+      <p>放一段<b>带日语语音的视频</b>：手机开自带字幕看它出什么字，同时把这台手机（或另一台设备）打开本工具对着扬声器听。播完把<b>同一句</b>两边的内容填进上面的对比框 — 差异就是两个“听”的差距。</p>
+    </div>
+    <div class="gcard">
+      <h3><span class="n">2</span>真人说话验证（验证“听”现场说话）</h3>
+      <p>视频声音和真人说话不一样，必须单独验。方法：用下面任意一句<b>标准日语句子</b>，先点「▶ 播放」让手机念出来（发音是标准的），记下本工具识别成什么；再请<b>真人照着念同一句</b>，再识别一次。两边都和原句比，差多少一目了然 — 这就回答了“说话如何验证”。</p>
+      <div id="testLines"></div>
+    </div>
+    <div class="gcard">
+      <h3><span class="n">3</span>看结果定路线</h3>
+      <p>如果<b>手机自带字幕明显更准</b> → 以后听的环节优先用手机字幕，本工具退到只做翻译；如果<b>差不多或本工具更好</b> → 就用现在这套全套，不用切来切去。对比结果就记在上面的对话记录里，本次打开期间可接着比；关掉页面即清，重要结论请及时截图或抄下来。</p>
+    </div>
+  </div>
+
+  <p class="foot">翻译引擎与电脑版 v4 相同（gtx / Google / MyMemory），顺序调整为 gtx 优先——电脑版实测跑通的正是 gtx；识别用浏览器自带语音识别，需要联网。记录只存在本次打开期间，关掉即清。</p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------- 状态 ---------- */
+  var state = {
+    dir: "ja2zh",            // ja2zh | zh2ja
+    listening: false,
+    wantListen: false,
+    lastOrig: "",
+    lastTrans: "",
+    history: []
+  };
+  var LANG = {
+    ja2zh: { rec:"ja-JP", sl:"ja", tl:"zh-CN", tts:"ja-JP", fromName:"日语", toName:"中文" },
+    zh2ja: { rec:"zh-CN", sl:"zh-CN", tl:"ja", tts:"zh-CN", fromName:"中文", toName:"日语" }
+  };
+  function L(){ return LANG[state.dir]; }
+
+  function toast(msg){
+    var t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+  }
+
+  /* ---------- 翻译：多引擎备用链（同电脑版思路） ---------- */
+  // 每个请求带超时：手机网络下接口可能一直挂着不返回，没超时就会永久卡在“翻译中…”
+  function fetchJSON(url, timeoutMs){
+    var limit = timeoutMs || 7000;
+    return new Promise(function(resolve, reject){
+      var done = false;
+      var ctrl = ("AbortController" in window) ? new AbortController() : null;
+      var timer = setTimeout(function(){
+        if(done) return; done = true;
+        if(ctrl){ try{ ctrl.abort(); }catch(e){} }
+        reject(new Error("timeout"));
+      }, limit);
+      fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function(r){
+        if(!r.ok) throw new Error("HTTP "+r.status);
+        return r.json();
+      }).then(function(d){
+        if(done) return; done = true; clearTimeout(timer); resolve(d);
+      }).catch(function(e){
+        if(done) return; done = true; clearTimeout(timer); reject(e);
+      });
+    });
+  }
+  function translate(text, sl, tl){
+    var q = encodeURIComponent(text);
+    var chain = [
+      // 1) gtx 网页接口（电脑版实测跑通的就是这条）
+      function(){
+        return fetchJSON("https://translate.googleapis.com/translate_a/single?client=gtx&sl="+sl+"&tl="+tl+"&dt=t&q="+q)
+          .then(function(d){
+            var out = (d[0]||[]).map(function(s){ return s[0]; }).join("");
+            if(!out) throw new Error("empty"); return out;
+          });
+      },
+      // 2) Google 官方接口
+      function(){
+        return fetchJSON("https://translate.googleapis.com/translate_a/single?client=gtx&sl="+sl+"&tl="+tl+"&dt=t&dj=1&q="+q)
+          .then(function(d){
+            var out = (d.sentences||[]).map(function(s){ return s.trans||""; }).join("");
+            if(!out) throw new Error("empty"); return out;
+          });
+      },
+      // 3) MyMemory
+      function(){
+        var pair = (sl==="zh-CN"?"zh-CN":sl) + "|" + (tl==="zh-CN"?"zh-CN":tl);
+        return fetchJSON("https://api.mymemory.translated.net/get?q="+q+"&langpair="+encodeURIComponent(pair))
+          .then(function(d){
+            var out = d && d.responseData && d.responseData.translatedText;
+            if(!out) throw new Error("empty"); return out;
+          });
+      }
+    ];
+    var i = 0;
+    function attempt(){
+      if(i >= chain.length) return Promise.reject(new Error("all engines failed"));
+      return chain[i++]().catch(attempt);
+    }
+    return attempt();
+  }
+
+  /* ---------- 朗读 ---------- */
+  function speak(text, lang){
+    if(!("speechSynthesis" in window)) return;
+    try{
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = lang; u.rate = 0.95;
+      var voices = speechSynthesis.getVoices();
+      for(var i=0;i<voices.length;i++){ if(voices[i].lang && voices[i].lang.indexOf(lang)===0){ u.voice = voices[i]; break; } }
+      speechSynthesis.speak(u);
+    }catch(e){}
+  }
+  if("speechSynthesis" in window){ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = function(){ speechSynthesis.getVoices(); }; }
+
+  /* ---------- 舞台 & 历史 ---------- */
+  function showOnStage(orig, trans, interim){
+    $("stageEmpty").style.display = (orig||trans||interim) ? "none" : "";
+    $("stageTrans").textContent = trans || "";
+    $("stageOrig").textContent = orig || "";
+    $("stageInterim").textContent = interim || "";
+  }
+  function addHistory(orig, trans, dir){
+    state.history.unshift({ orig:orig, trans:trans, time:nowTime(), dir:dir || state.dir });
+    renderHistory();
+  }
+  function nowTime(){
+    var now = new Date();
+    return String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0") + ":" + String(now.getSeconds()).padStart(2,"0");
+  }
+  function renderHistory(){
+    var box = $("history");
+    if(!state.history.length){ box.innerHTML = '<div class="empty-note">还没有记录 — 翻译过的句子会出现在这里</div>'; return; }
+    box.innerHTML = "";
+    state.history.forEach(function(h){
+      var div = document.createElement("div"); div.className = "hitem";
+      var t = document.createElement("div"); t.className="t"; t.textContent = h.trans;
+      var o = document.createElement("div"); o.className="o"; o.textContent = h.orig;
+      var meta = document.createElement("div"); meta.className="meta";
+      var time = document.createElement("time"); time.textContent = h.time + (h.dir==="ja2zh" ? " · 日→中" : " · 中→日");
+      var bSpeak = document.createElement("button"); bSpeak.textContent = "🔊 朗读译文";
+      bSpeak.onclick = function(){ speak(h.trans, LANG[h.dir].tl==="ja" ? "ja-JP" : "zh-CN"); };
+      var bCmp = document.createElement("button"); bCmp.textContent = "送去对比";
+      bCmp.onclick = function(){ $("cmpOurs").value = h.orig; toast("已带入对比框左边"); $("cmpOurs").scrollIntoView({behavior:"smooth", block:"center"}); };
+      meta.appendChild(time); meta.appendChild(bSpeak); meta.appendChild(bCmp);
+      div.appendChild(t); div.appendChild(o); div.appendChild(meta);
+      box.appendChild(div);
+    });
+  }
+  $("clearHist").onclick = function(){ state.history = []; renderHistory(); };
+
+  /* ---------- 翻译队列：一句接一句翻，一句都不丢 ---------- */
+  // 旧版在翻译进行中直接丢弃新句子，识别快、翻译慢时后半句就没了；
+  // 改为排队：先进先出依次翻译，状态栏显示还剩几句。
+  var transQueue = [];
+  var transBusy = false;
+  function setNetPill(text, mode){
+    var p = $("netPill");
+    p.querySelector("span:last-child").textContent = text;
+    p.classList.remove("ok","warn");
+    if(mode) p.classList.add(mode);
+  }
+  function handleSentence(text){
+    text = (text||"").trim();
+    if(!text) return;
+    transQueue.push({ text:text, dir:state.dir });
+    pumpQueue();
+  }
+  function pumpQueue(){
+    if(transBusy){
+      if(transQueue.length) setNetPill("翻译中…（还有 " + transQueue.length + " 句排队）");
+      return;
+    }
+    var item = transQueue.shift();
+    if(!item){ setNetPill("翻译引擎就绪", "ok"); return; }
+    transBusy = true;
+    var cfg = LANG[item.dir];
+    setNetPill(transQueue.length ? "翻译中…（还有 " + transQueue.length + " 句排队）" : "翻译中…");
+    showOnStage(item.text, "翻译中…", "");
+    translate(item.text, cfg.sl, cfg.tl).then(function(out){
+      state.lastOrig = item.text; state.lastTrans = out;
+      showOnStage(item.text, out, "");
+      addHistory(item.text, out, item.dir);
+      if($("autoSpeak").checked) speak(out, cfg.tl==="ja" ? "ja-JP" : "zh-CN");
+    }).catch(function(){
+      showOnStage(item.text, "（这一句翻译失败：网络或引擎不可用）", "");
+      setNetPill("翻译失败", "warn");
+      toast("有一句翻译失败，已继续后面的句子");
+    }).then(function(){
+      transBusy = false;
+      pumpQueue();
+    });
+  }
+
+  /* ---------- 环境自检：权限状态 / 是否被内嵌 / 最近错误名 ----------
+     麦克风被拒有三层可能：①本页面自己的网站权限被拒；②页面被嵌在别的页面（iframe）里，
+     外层没放行麦克风，里面给多少权限都没用；③系统层。三行自检一次分清。 */
+  var inIframe = false;
+  try { inIframe = (window.self !== window.top); } catch(e){ inIframe = true; }
+  var micPermState = "unknown";   // granted | denied | prompt | unknown
+  function renderDiagFrame(){
+    var b = $("diagFrame");
+    if(inIframe){
+      b.textContent = "被嵌在另一个页面里（iframe）— 外层页面可以拦截麦克风";
+      b.className = "bad";
+    } else {
+      b.textContent = "独立页面（没有被内嵌）";
+      b.className = "good";
+    }
+  }
+  function renderDiagPerm(){
+    var b = $("diagPerm");
+    if(micPermState === "granted"){ b.textContent = "已允许（granted）"; b.className = "good"; }
+    else if(micPermState === "denied"){ b.textContent = "被拒绝（denied）— 本页面的麦克风权限是关着的"; b.className = "bad"; }
+    else if(micPermState === "prompt"){ b.textContent = "还没问过（prompt）— 点麦克风时应会弹窗询问"; b.className = ""; }
+    else { b.textContent = "查不到（此浏览器不支持权限查询）"; b.className = ""; }
+  }
+  function queryMicPerm(){
+    if(!navigator.permissions || !navigator.permissions.query){ micPermState = "unknown"; renderDiagPerm(); return; }
+    try{
+      navigator.permissions.query({ name: "microphone" }).then(function(st){
+        micPermState = st.state;
+        renderDiagPerm();
+        st.onchange = function(){ micPermState = st.state; renderDiagPerm(); };
+      }).catch(function(){ micPermState = "unknown"; renderDiagPerm(); });
+    }catch(e){ micPermState = "unknown"; renderDiagPerm(); }
+  }
+  function renderDiagErr(){
+    var b = $("diagErr");
+    if(lastErrorName){ b.textContent = lastErrorName; b.className = "bad"; }
+    else { b.textContent = "暂无"; b.className = ""; }
+  }
+  renderDiagFrame();
+  queryMicPerm();
+  /* 从浏览器设置改完权限切回来时，自动刷新自检第一行 */
+  window.addEventListener("focus", queryMicPerm);
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden) queryMicPerm(); });
+
+  /* ---------- 语音识别 ---------- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var rec = null;
+  var recAlive = false;        // 当前识别会话是否活着（onstart ~ onend 之间）
+  var restartTimer = null;     // 待执行的重启定时器
+  var dirSwitching = false;    // 切换方向触发的停会话，不当作“断了”处理
+  var restartDelay = 300;      // 重启间隔：失败后逐步拉长（退避），成功后重置
+  var lastErrorName = "";      // 最近一次识别错误名（上屏显示，方便用户回报）
+  var netErrStreak = 0;        // network 错误连续次数
+  var zeroResultStreak = 0;    // 连续多少个会话一个结果都没收到
+  var sessionGotResult = false;// 本会话是否收到过任何结果（临时结果也算）
+  var envWarned = false;       // “换 Chrome 打开”的提示是否已弹出
+  /* 环境兜底：安卓应用内浏览器（WebView）的语音识别经常能启动却不出结果，
+     或直接报 service-not-allowed / network。识别明显用不了时明确提示换 Chrome，
+     不再假装“聆听中”。 */
+  function showEnvWarning(reason){
+    if(envWarned) return; envWarned = true;
+    $("srNote").textContent = "⚠ 语音识别在这个浏览器里用不了" + (reason ? "（" + reason + "）" : "") + "。应用内浏览器（WebView）常见这个毛病：识别能打开、却一个字都不出。请用手机 Chrome 浏览器打开本页再试；打字翻译和朗读不受影响。";
+    $("srNote").classList.add("show");
+    $("micHint").textContent = "识别不可用：请用手机 Chrome 打开本页；着急时先用下面的打字翻译。";
+  }
+  if(!SR){
+    $("srNote").textContent = "⚠ 当前浏览器不支持语音识别（听的环节用不了）。建议用手机 Chrome 打开本页；打字翻译和朗读仍可正常使用。";
+    $("srNote").classList.add("show");
+    $("micBtn").style.opacity = ".45";
+  }
+  function setPill(mode, text){
+    var p = $("srPill"); p.className = "pill" + (mode ? " "+mode : "");
+    $("srPillText").textContent = text;
+  }
+
+  /* ----- 片段拼接：定稿片段先攒成整句再翻译 -----
+     识别会话中途断开时，一句话常被切成几个小片段；逐片翻译只会出半句。
+     攒到句末标点、攒够长、或停顿超过 1.2 秒，才整句送去翻译。 */
+  var segBuffer = "";
+  var segTimer = null;
+  function pushSegment(seg){
+    seg = (seg || "").trim();
+    if(!seg) return;
+    segBuffer += seg;
+    showOnStage(segBuffer, state.lastTrans, "");
+    if(/[。．！？.!?…]$/.test(segBuffer) || segBuffer.length >= 40){
+      flushSegments();
+    } else {
+      clearTimeout(segTimer);
+      segTimer = setTimeout(flushSegments, 1200);
+    }
+  }
+  function flushSegments(){
+    clearTimeout(segTimer); segTimer = null;
+    var t = segBuffer.trim(); segBuffer = "";
+    if(t) handleSentence(t);
+  }
+
+  /* ----- 临时结果兜底：不等定稿也能翻译 -----
+     电脑/安卓 Chrome 在连续模式下经常只给临时结果（interim）、迟迟不定稿，
+     会话被浏览器结束时未定稿文本还会直接丢失——只等 isFinal 就会永远停在“正在听”。
+     对策：临时结果稳定 1.4 秒不变、或会话结束时，把它当作片段收进缓冲；
+     之后真定稿到达时，按已提交文本去重，不重复翻译。 */
+  var sessCommitted = "";        // 本会话已收进缓冲的文本（定稿＋已收临时结果）
+  var sessInterim = "";          // 本会话当前未定稿文本
+  var sessInterimChangedAt = 0;  // 临时结果最后一次变化的时刻
+  function promoteInterim(){
+    var it = (sessInterim || "").trim();
+    if(!it) return;
+    sessInterim = "";
+    sessCommitted += it;
+    pushSegment(it);
+  }
+
+  function buildRec(){
+    if(!SR) return null;
+    var r = new SR();
+    r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    r.lang = L().rec;
+    r.onstart = function(){
+      recAlive = true;
+      restartDelay = 300;
+      sessionGotResult = false;
+      sessCommitted = ""; sessInterim = "";   // 新会话，识别结果从头累计
+      setPill("on", "识别中 · " + L().rec);
+    };
+    r.onresult = function(ev){
+      restartDelay = 300;   // 收到结果说明链路是通的，退避清零
+      sessionGotResult = true;
+      lastErrorName = ""; netErrStreak = 0; zeroResultStreak = 0;   // 有结果就是通的，健康计数清零
+      // 结果列表是本会话累计的：每次从头重算定稿全文与未定稿尾巴，只送增量
+      var allFinal = "", interim = "";
+      for(var i = 0; i < ev.results.length; i++){
+        var res = ev.results[i];
+        if(res.isFinal) allFinal += res[0].transcript;
+        else interim += res[0].transcript;
+      }
+      if(allFinal){
+        var delta = "";
+        if(allFinal.indexOf(sessCommitted) === 0){
+          delta = allFinal.slice(sessCommitted.length);
+        } else {
+          // 已收的临时结果被识别修订过：只送公共前缀之后的新增部分，避免整句重翻
+          var k = 0;
+          while(k < sessCommitted.length && k < allFinal.length && sessCommitted[k] === allFinal[k]) k++;
+          delta = allFinal.slice(k);
+        }
+        sessCommitted = allFinal;
+        if(delta.trim()) pushSegment(delta);
+      }
+      var it = interim.trim();
+      if(it !== sessInterim){
+        sessInterim = it;
+        sessInterimChangedAt = Date.now();
+      }
+      if(sessInterim) showOnStage(segBuffer, state.lastTrans, "正在听：" + sessInterim);
+      else if(allFinal) showOnStage(segBuffer, state.lastTrans, "");
+    };
+    r.onerror = function(ev){
+      lastErrorName = ev.error || "unknown";
+      renderDiagErr();
+      queryMicPerm();   // 出错后权限状态可能刚变过，刷新自检第一行
+      if(ev.error === "not-allowed"){
+        state.wantListen = false;
+        clearTimeout(restartTimer); restartTimer = null;
+        setListeningUI(false);
+        setPill("warn","麦克风被拒绝（not-allowed）");
+        /* 结合自检三行给定位结论，不再让用户盲改设置 */
+        var diagMsg;
+        if(inIframe){
+          diagMsg = "⚠ 已定位：本页面正被嵌在另一个页面里（见下方自检第二行），外层页面没有放行麦克风——里面权限给得再对也传不进来。请把本页在 Chrome 里独立打开（不要从别的应用/页面里点进来），再点麦克风。";
+        } else if(micPermState === "denied"){
+          diagMsg = "⚠ 已定位：本页面自己的麦克风权限是「被拒绝」（见下方自检第一行）。在 Chrome 里点地址栏左边的图标 → 网站设置 → 麦克风 → 改成允许，然后关掉标签页重新打开本页。";
+        } else if(micPermState === "granted"){
+          diagMsg = "⚠ 本页面权限明明是「已允许」却仍被拒绝（见下方自检）。这种情况多半是系统层拦截：到手机 设置 → 应用 → Chrome → 权限 → 麦克风，确认是「允许」；再查 设置 → 应用 → Google → 权限 → 麦克风 也要是允许（安卓的网页识别借 Google 应用干活）。";
+        } else {
+          diagMsg = "⚠ 麦克风被拒绝（not-allowed）。看下方「环境自检」三行：权限是 denied 就是本页权限没给；打开方式显示被内嵌，就是外层页面在拦，需要独立打开本页。";
+        }
+        $("srNote").textContent = diagMsg;
+        $("srNote").classList.add("show");
+        toast("麦克风权限被拒绝，看页面上的定位提示");
+      } else if(ev.error === "service-not-allowed"){
+        /* WebView 的典型死法：识别对象在、服务不存在。重试多少次都不会好，明确提示换 Chrome */
+        state.wantListen = false;
+        clearTimeout(restartTimer); restartTimer = null;
+        setListeningUI(false);
+        setPill("warn","识别服务不可用（service-not-allowed）");
+        showEnvWarning("错误：service-not-allowed");
+        toast("这个浏览器没有语音识别服务，请用 Chrome 打开本页");
+      } else if(ev.error === "no-speech" || ev.error === "aborted"){
+        /* 忽略，onend 会处理续听 */
+      } else {
+        /* network 等错误：错误名直接上屏；onend 随后会到，统一走退避重启，不在这里死等 */
+        if(ev.error === "network"){
+          netErrStreak++;
+          if(netErrStreak >= 2) showEnvWarning("错误：network，识别服务连不上");
+        }
+        setPill("warn","识别出错：" + lastErrorName + "，自动重连中…");
+      }
+    };
+    r.onend = function(){
+      promoteInterim();   // 会话被浏览器结束时，先把未定稿文本收进缓冲，别丢
+      /* 零结果检测：会话活了一场却一个结果都没回来（WebView 假识别的典型症状），
+         连续 3 次就提示换 Chrome，不再无限假装聆听 */
+      if(sessionGotResult){ zeroResultStreak = 0; }
+      else if(state.wantListen && !dirSwitching){
+        zeroResultStreak++;
+        if(zeroResultStreak >= 3) showEnvWarning("识别会话反复结束，却一直没有任何结果");
+      }
+      recAlive = false;
+      state.listening = false;
+      if(dirSwitching){
+        dirSwitching = false;
+        if(state.wantListen) scheduleRestart();
+      } else if(state.wantListen && $("keepOn").checked){
+        scheduleRestart();
+      } else if(state.wantListen){
+        state.wantListen = false;
+        setListeningUI(false);
+      }
+    };
+    return r;
+  }
+
+  /* 退避重启：间隔 300ms 起、翻倍、封顶 3s，避免会话反复秒断时疯狂重启报错 */
+  function scheduleRestart(){
+    if(!state.wantListen || restartTimer) return;
+    var d = restartDelay;
+    restartDelay = Math.min(restartDelay * 2, 3000);
+    setPill("on", lastErrorName ? "识别重连中（错误：" + lastErrorName + "）" : "识别重连中…");
+    restartTimer = setTimeout(function(){
+      restartTimer = null;
+      startRec();
+    }, d);
+  }
+  function startRec(){
+    if(!SR){ toast("此浏览器不支持语音识别，请用打字翻译"); return; }
+    if(recAlive) return;
+    try{
+      rec = buildRec();   // 每次新建实例：旧实例在安卓 Chrome 上结束后再 start 容易卡死
+      rec.start();
+      state.listening = true; setListeningUI(true);
+    }catch(e){
+      /* 旧版在这里静默吞错、再无重试，识别就永久死了；改为退避重试 */
+      state.listening = false;
+      scheduleRestart();
+    }
+  }
+  /* 看门狗：万一 onend/重启定时器都丢了，只要用户还想听，就把识别拉回来 */
+  setInterval(function(){
+    if(SR && state.wantListen && $("keepOn").checked && !recAlive && !restartTimer){
+      scheduleRestart();
+    }
+  }, 2000);
+  /* 临时结果稳定器：临时结果 1.4 秒没变化（说话人停顿、或浏览器迟迟不定稿），
+     就当作一句收进缓冲走翻译，不再干等定稿 */
+  setInterval(function(){
+    if(sessInterim && state.wantListen && Date.now() - sessInterimChangedAt > 1400){
+      promoteInterim();
+    }
+  }, 500);
+  function stopRec(){
+    state.wantListen = false;
+    clearTimeout(restartTimer); restartTimer = null;
+    promoteInterim();
+    flushSegments();   // 已攒下的半句也翻出来，不丢
+    if(rec && recAlive){ try{ rec.stop(); }catch(e){} }
+    setListeningUI(false);
+  }
+  function setListeningUI(on){
+    $("micBtn").classList.toggle("listening", on);
+    $("micBtn").textContent = on ? "⏹" : "🎙";
+    $("stage").classList.toggle("listening", on);
+    $("micState").textContent = on ? ("正在听" + L().fromName + "…") : "点麦克风开始";
+    $("micHint").textContent = on ? "直接说话即可，一句说完自动翻译。点红色按钮停止。" : "连续聆听，说完一句自动翻译一句。识别走浏览器语音识别（同电脑版的“听”这一环，这次在手机上全套跑）。";
+    setPill(on ? "on" : "", on ? "识别中 · " + L().rec : "识别待机");
+  }
+  $("micBtn").onclick = function(){
+    if(state.wantListen){ stopRec(); }
+    else { state.wantListen = true; startRec(); }
+  };
+
+  /* ---------- 方向 ---------- */
+  function setDir(d){
+    if(d === state.dir) return;
+    promoteInterim();
+    flushSegments();   // 先按旧方向把攒着的片段翻完，再切换
+    state.dir = d;
+    $("dirJaZh").classList.toggle("active", d==="ja2zh");
+    $("dirZhJa").classList.toggle("active", d==="zh2ja");
+    $("typeInput").placeholder = d==="ja2zh" ? "输入日语，回车也可" : "输入中文，回车也可";
+    if(state.wantListen){
+      if(recAlive && rec){ dirSwitching = true; try{ rec.stop(); }catch(e){} }
+      else scheduleRestart();
+      $("micState").textContent = "正在听" + L().fromName + "…";
+    }
+  }
+  $("dirJaZh").onclick = function(){ setDir("ja2zh"); };
+  $("dirZhJa").onclick = function(){ setDir("zh2ja"); };
+  $("swapBtn").onclick = function(){ setDir(state.dir==="ja2zh" ? "zh2ja" : "ja2zh"); };
+
+  /* ---------- 打字 ---------- */
+  function doType(){
+    var v = $("typeInput").value.trim();
+    if(!v) return;
+    $("typeInput").value = "";
+    handleSentence(v);
+  }
+  $("typeBtn").onclick = doType;
+  $("typeInput").addEventListener("keydown", function(e){ if(e.key==="Enter") doType(); });
+
+  /* ---------- 对比 ---------- */
+  function lev(a, b){
+    var m = a.length, n = b.length;
+    if(!m) return n; if(!n) return m;
+    var prev = [], cur = [], i, j;
+    for(j=0;j<=n;j++) prev[j]=j;
+    for(i=1;i<=m;i++){
+      cur[0]=i;
+      for(j=1;j<=n;j++){
+        cur[j] = Math.min(prev[j]+1, cur[j-1]+1, prev[j-1] + (a[i-1]===b[j-1]?0:1));
+      }
+      var t = prev; prev = cur; cur = t;
+    }
+    return prev[n];
+  }
+  function diffMarks(a, b){
+    // 简单逐字对齐标注：用 LCS 思路标记 a 中与 b 不同的字
+    var m=a.length, n=b.length;
+    var dp=[]; var i,j;
+    for(i=0;i<=m;i++){ dp[i]=[]; for(j=0;j<=n;j++) dp[i][j]=0; }
+    for(i=m-1;i>=0;i--) for(j=n-1;j>=0;j--) dp[i][j] = a[i]===b[j] ? dp[i+1][j+1]+1 : Math.max(dp[i+1][j], dp[i][j+1]);
+    var outA="", outB=""; i=0; j=0;
+    function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+    while(i<m && j<n){
+      if(a[i]===b[j]){ outA+='<span class="same">'+esc(a[i])+"</span>"; outB+='<span class="same">'+esc(b[j])+"</span>"; i++; j++; }
+      else if(dp[i+1][j] >= dp[i][j+1]){ outA+="<mark>"+esc(a[i])+"</mark>"; i++; }
+      else { outB+="<mark>"+esc(b[j])+"</mark>"; j++; }
+    }
+    while(i<m){ outA+="<mark>"+esc(a[i])+"</mark>"; i++; }
+    while(j<n){ outB+="<mark>"+esc(b[j])+"</mark>"; j++; }
+    return [outA, outB];
+  }
+  $("fillOurs").onclick = function(){
+    if(state.lastOrig){ $("cmpOurs").value = state.lastOrig; toast("已带入最近识别结果"); }
+    else toast("还没有识别记录，先听一句再带入");
+  };
+  $("clearNative").onclick = function(){ $("cmpNative").value = ""; };
+  $("cmpSwap").onclick = function(){
+    var a = $("cmpOurs").value; $("cmpOurs").value = $("cmpNative").value; $("cmpNative").value = a;
+    $("cmpBtn").click();
+  };
+  $("cmpBtn").onclick = function(){
+    var a = $("cmpOurs").value.trim(), b = $("cmpNative").value.trim();
+    if(!a || !b){ toast("两边都要填才能对比"); return; }
+    var d = lev(a, b);
+    var sim = Math.max(0, 1 - d / Math.max(a.length, b.length));
+    $("scoreSim").textContent = Math.round(sim*100) + "%";
+    $("scoreDiff").textContent = d + " 字";
+    $("scoreVerdict").textContent = sim >= 0.95 ? "几乎一致" : sim >= 0.8 ? "小差异，可用" : sim >= 0.6 ? "差异明显" : "差很多，看黄色标注";
+    $("scoreVerdict").style.color = sim >= 0.8 ? "var(--good)" : "var(--red)";
+    var marks = diffMarks(a, b);
+    $("diffOurs").innerHTML = marks[0];
+    $("diffNative").innerHTML = marks[1];
+    $("cmpResult").classList.add("show");
+  };
+
+  /* ---------- 标准测试句 ---------- */
+  var TESTS = [
+    { jp:"本日の説明会にご参加いただき、ありがとうございます。", zh:"感谢您参加今天的说明会。" },
+    { jp:"この製品は、来年の四月から販売を開始する予定です。", zh:"这款产品计划从明年四月开始销售。" },
+    { jp:"ご不明な点がございましたら、お気軽にお声がけください。", zh:"如有不清楚的地方，请随时跟我们说。" },
+    { jp:"資料の三ページ目をご覧ください。", zh:"请看资料的第三页。" }
+  ];
+  var tlBox = $("testLines");
+  TESTS.forEach(function(t){
+    var row = document.createElement("div"); row.className = "testline";
+    var jp = document.createElement("div"); jp.className = "jp";
+    jp.textContent = t.jp;
+    var sm = document.createElement("small"); sm.textContent = "参考译文：" + t.zh;
+    jp.appendChild(sm);
+    var bPlay = document.createElement("button"); bPlay.textContent = "▶ 播放";
+    bPlay.onclick = function(){ speak(t.jp, "ja-JP"); };
+    var bUse = document.createElement("button"); bUse.textContent = "填入对比"; bUse.className = "use";
+    bUse.onclick = function(){ $("cmpNative").value = t.jp; toast("原句已填入右侧（当作标准答案）"); };
+    row.appendChild(jp); row.appendChild(bPlay); row.appendChild(bUse);
+    tlBox.appendChild(row);
+  });
+
+  renderHistory();
+})();
+</script>
+</body>
+</html>
